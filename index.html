@@ -5245,7 +5245,7 @@ maybeAutofillFx().catch(() => {});
 <div id="betaReporte" hidden>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="betaRepTitulo">
     <h2 id="betaRepTitulo">Reportar erro</h2>
-    <div style="font-size:13px;color:#5a6a7d;">O relatório abre no seu Outlook, já endereçado à equipe; você revisa e envia.</div>
+    <div style="font-size:13px;color:#5a6a7d;">O relatório vira um arquivo (.txt) que você envia à equipe por e-mail ou Teams. Quem tem Outlook também pode abrir o e-mail já preenchido.</div>
     <label for="betaRepDescr">O que aconteceu?</label>
     <textarea id="betaRepDescr" placeholder="Descreva o problema, com o passo a passo se puder."></textarea>
     <label for="betaRepEsperado">O que você esperava ver?</label>
@@ -5257,7 +5257,8 @@ maybeAutofillFx().catch(() => {});
       </label>
     </div>
     <div class="acoes">
-      <button type="button" class="primario" id="betaRepEnviar">Abrir e-mail</button>
+      <button type="button" class="primario" id="betaRepBaixar">Baixar relatório (arquivo)</button>
+      <button type="button" id="betaRepEnviar">Abrir e-mail (Outlook)</button>
       <button type="button" id="betaRepCopiar">Copiar relatório</button>
       <button type="button" id="betaRepFechar">Cancelar</button>
     </div>
@@ -5268,7 +5269,7 @@ maybeAutofillFx().catch(() => {});
 <script id="betaScript">
 (function(){
   "use strict";
-  var CFG = { salt: "9f936f5cd6be5fcdcf3a6e10a38f6a55", iter: 210000, hash: "c24b98c53227f0b76b58b70826b5baf651563b985d6a726d3c527f4e9aa7951b", dest: atob("cmIubW9jLmVjbmF2ZGFydXR4ZXJAYXRpbGljYWZydXR4ZXI=").split("").reverse().join(""), chave: "cotacao_beta_ok" };
+  var CFG = { salt: "7ce569bc2e3bdf2d1dc6b9f6fa34756b", iter: 210000, hash: "c128b235a597a83de95aeab3fc50fd696bf2c007fd56b75d23939aa3e3fd9f1e", dest: atob("cmIubW9jLmVjbmF2ZGFydXR4ZXJAYXRpbGljYWZydXR4ZXI=").split("").reverse().join(""), chave: "cotacao_beta_ok" };
   // O link mailto: do Outlook costuma truncar perto de 2000 caracteres.
   var MAILTO_MAX = 1900;
   var $b = function(id){ return document.getElementById(id); };
@@ -5363,6 +5364,20 @@ maybeAutofillFx().catch(() => {});
   // Separado para o teste poder trocar (abrir mailto: navega a pagina).
   window.betaAbrirEmail = function(url){ window.location.href = url; };
 
+  // Baixa o relatorio como arquivo (sem limite de tamanho: o CRC vai sempre inteiro). Separado para o teste poder trocar.
+  window.betaBaixarArquivo = function(nome, texto){
+    var blob = new Blob([String.fromCharCode(65279) + texto], { type: "text/plain;charset=utf-8" });   // BOM: o Bloco de Notas abre os acentos certos
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = nome; a.style.display = "none";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  };
+  function nomeArquivo(){
+    var d = new Date(), p = function(n){ return ("0" + n).slice(-2); };
+    return "reporte-cotacao-beta_" + metaBuild() + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".txt";
+  }
+
   function msg(texto, erro){ var m = $b("betaRepMsg"); m.textContent = texto; m.classList.toggle("erro", !!erro); }
   function dados(){
     return { descr: $b("betaRepDescr").value.trim(), esperado: $b("betaRepEsperado").value.trim(), comCRC: $b("betaRepCRC").checked };
@@ -5370,6 +5385,16 @@ maybeAutofillFx().catch(() => {});
 
   $b("betaFab").addEventListener("click", function(){ msg(""); $b("betaReporte").hidden = false; $b("betaRepDescr").focus(); });
   $b("betaRepFechar").addEventListener("click", function(){ $b("betaReporte").hidden = true; });
+
+  $b("betaRepBaixar").addEventListener("click", function(){
+    var o = dados();
+    if (!o.descr) { msg("Descreva o que aconteceu antes de baixar.", true); return; }
+    var nome = nomeArquivo();
+    try {
+      window.betaBaixarArquivo(nome, montarRelatorio(o).texto.replace(/\r?\n/g, "\r\n"));
+    } catch(e) { msg("Não consegui gerar o arquivo. Use \"Copiar relatório\" e cole num e-mail para " + CFG.dest + ".", true); return; }
+    msg("Arquivo gerado (pasta Downloads): " + nome + ". Envie-o para " + CFG.dest + " por e-mail ou Teams.");
+  });
 
   $b("betaRepEnviar").addEventListener("click", async function(){
     var o = dados();
