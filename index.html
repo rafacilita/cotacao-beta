@@ -717,7 +717,7 @@
     }
   </style>
 </head>
-<body>
+<body class="beta-open">
 <header class="topbar">
   <div class="brand">
     <div class="logoBox">
@@ -5601,17 +5601,9 @@ try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco *
   #betaReporte .msg.erro { color: #b3261e; }
 </style>
 
-<div id="betaGate">
-  <form class="box" id="betaGateForm" autocomplete="off">
-    <h2>Calculadora de Cotação (BETA)</h2>
-    <p>Versão de testes para equipe selecionada. Digite a senha para entrar.</p>
-    <input id="betaSenha" type="password" placeholder="Senha" aria-label="Senha" autocomplete="off" />
-    <button id="betaEntrar" type="submit">Entrar</button>
-    <div class="erro" id="betaGateErro" role="alert"></div>
-  </form>
-</div>
+<!-- sem tela de senha (build --sem-senha) -->
 
-<div id="betaBanner">BETA – versão de testes. Use apenas dados fictícios e não envie e-mails gerados aqui a agências.</div>
+<div id="betaBanner">BETA – versão de testes</div>
 <button id="betaFab" type="button">Reportar erro</button>
 
 <div id="betaReporte" hidden>
@@ -5641,7 +5633,7 @@ try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco *
 <script id="betaScript">
 (function(){
   "use strict";
-  var CFG = { salt: "60a92d60c6c182fb4789f40f0e621b37", iter: 210000, hash: "138c7b8e41c5da42919b0d790c9c4ca4433d41b681533132fdc710d450220433", dest: atob("cmIubW9jLmVjbmF2ZGFydXR4ZXJAYXRpbGljYWZydXR4ZXI=").split("").reverse().join(""), chave: "cotacao_beta_ok" };
+  var CFG = { salt: "", iter: 210000, hash: "", dest: atob("cmIubW9jLmVjbmF2ZGFydXR4ZXJAYXRpbGljYWZydXR4ZXI=").split("").reverse().join(""), chave: "cotacao_beta_ok" };
   // O link mailto: do Outlook costuma truncar perto de 2000 caracteres.
   var MAILTO_MAX = 1900;
   var $b = function(id){ return document.getElementById(id); };
@@ -5657,7 +5649,8 @@ try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco *
   function abrir(){ document.body.classList.add("beta-open"); }
   try { if (sessionStorage.getItem(CFG.chave) === CFG.hash) abrir(); } catch(e) {}
 
-  $b("betaGateForm").addEventListener("submit", async function(ev){
+  // (sem a tela de senha, build --sem-senha, o formulario nao existe)
+  if ($b("betaGateForm")) $b("betaGateForm").addEventListener("submit", async function(ev){
     ev.preventDefault();
     var erro = $b("betaGateErro");
     erro.textContent = "";
