@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex,nofollow" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="build" content="b065e80" />
+  <meta name="build" content="c0ed299" />
   <title>[BETA] Calculadora de Cotação INTER</title>
   <link rel="icon" href="icone.jpg" />
   <style>
@@ -570,6 +570,16 @@
       margin-top:16px;
     }
 
+    /* ── Cotação incompleta: faixa vermelha e confirmação ao copiar ──────── */
+
+    .incompletoBanner{margin:0 0 12px; padding:10px 12px; border:1px solid #e3a59d; border-left:4px solid #c0392b; border-radius:8px; background:#fdecea; color:#7a1d10; font-size:13px; line-height:1.45}
+    .incompletoBanner[hidden]{display:none}
+    .incompletoBanner b{display:block; margin-bottom:2px; font-size:14px}
+    .incompletoBanner ul{margin:4px 0 0; padding-left:18px}
+    .incompletoModal{max-width:520px}
+    .incompletoTexto{margin:6px 0; font-size:13px; color:var(--ink)}
+    .incompletoLista{margin:6px 0 10px; padding-left:20px; font-size:13px; color:#7a1d10; font-weight:600}
+
     /* ── Aviso: o que a cia mandatária oferece ───────────────────────────── */
 
     .facModal{max-width:560px}
@@ -1069,6 +1079,7 @@
         <div class="status" id="subjectPill">Assunto: —</div>
       </div>
       <div class="bd">
+        <div id="incompletoBanner" class="incompletoBanner" role="alert" hidden></div>
         <div class="previewWrap">
           <div id="preview" style="padding:14px;"></div>
         </div>
@@ -1077,7 +1088,20 @@
   </div>
 </main>
 
-<div id="buildId" style="text-align:center; font-size:10px; color:#c4c9d1; padding:8px 0 14px;">build b065e80</div>
+<div id="buildId" style="text-align:center; font-size:10px; color:#c4c9d1; padding:8px 0 14px;">build c0ed299</div>
+
+<dialog id="incompletoModal" class="cabinModal incompletoModal">
+  <form method="dialog">
+    <h3>Cotação incompleta: confirmar a cópia?</h3>
+    <p class="incompletoTexto">Esta cotação ainda tem dados faltando, e o e-mail copiado sairia com campos em branco (&mdash;):</p>
+    <ul id="incompletoModalLista" class="incompletoLista"></ul>
+    <p class="incompletoTexto">Corrija e gere a prévia de novo antes de enviar à agência.</p>
+    <div class="cabinModalActions">
+      <button type="submit" value="copiar" class="ghost">Copiar mesmo assim</button>
+      <button type="submit" value="voltar" autofocus>Voltar e corrigir</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="facilidadesModal" class="cabinModal facModal">
   <form method="dialog">
@@ -2786,6 +2810,13 @@ function assignDirectionalBagToSegments(direcionais, airSegs){
   return resultado;
 }
 
+// A copia do terminal as vezes traz so as paginas de continuacao do PQ ("MD«": bagagem, regras, rodape) e perde a
+// primeira, que tem a linha de preco. Sem linha de preco e com esse conteudo, o diagnostico e especifico.
+function sabreSoContinuacao(pricingRaw){
+  const t = String(pricingRaw || "");
+  return /MD\s*«|FARE SOURCE|BAG ALLOWANCE|CARRY ON ALLOWANCE|PRICE-SYSTEM/i.test(t);
+}
+
 function parsePricingSabre(pricingRaw){
   const lines = trimLines(pricingRaw);
   const flat = flatten(pricingRaw).toUpperCase();
@@ -2845,7 +2876,7 @@ function parsePricingSabre(pricingRaw){
     if(m){ return { fareCur:m[1].toUpperCase(), fareAmt:parseAmountAny(m[2]), equivBRL:parseAmountAny(m[3]), taxesBRL:parseAmountAny(m[4]), totalBRL:parseAmountAny(m[5]), bag, bagSegs, fareFamily: fareFamilies[0] || null, fareFamilies, totalSource: "READ_LINE", taxesSource: "READ", taxLinesBRL: null }; }
   }
   const currencyMatch = flat.match(/\b([A-Z]{3})\s*[0-9][0-9.,]*\s+BRL\s*[0-9]/);
-  return {fareCur:currencyMatch ? currencyMatch[1] : null, fareAmt:null, equivBRL:null, taxesBRL:null, totalBRL:null, bag, bagSegs, fareFamily: fareFamilies[0] || null, fareFamilies, totalSource: null, taxesSource: null, taxLinesBRL: null};
+  return {fareCur:currencyMatch ? currencyMatch[1] : null, fareAmt:null, equivBRL:null, taxesBRL:null, totalBRL:null, bag, bagSegs, fareFamily: fareFamilies[0] || null, fareFamilies, totalSource: null, taxesSource: null, taxLinesBRL: null, diagnostico: sabreSoContinuacao(pricingRaw) ? "SO_CONTINUACAO" : null};
 }
 // [50-core-modelo] NUCLEO: QuoteModel e pipeline de regras (moeda, totais, validacoes, confianca) (puro, sem DOM)
 // Sem DOM/window/localStorage: roda em qualquer motor JS (ver tests/core-sem-dom.test.cjs).
@@ -2961,6 +2992,8 @@ function cloneQuote(q) {
   // Garante que meta existe (fail-safe: etapas nunca quebram por campo ausente)
   clone.meta = clone.meta || {};
   clone.meta.warnings = [];
+  // O que falta para a cotacao poder ser enviada (valores de um tipo de passageiro, itinerario). Preenchido em applyValidations.
+  clone.meta.incompleta = [];
 
   // Namespace interno: dados entre etapas ficam aqui, nunca em commercial
   clone.meta._engine = {
@@ -3165,7 +3198,9 @@ function applyValidations(q) {
     }
 
     if (pr.fareAmt == null && pr.equivBRL == null) {
-      q.meta.warnings.push(`${type}: tarifa não identificada. Confira a máscara colada.`);
+      q.meta.warnings.push(pr.diagnostico === "SO_CONTINUACAO"
+        ? `${type}: a máscara colada parece ser só a continuação do PQ (páginas "MD«"): falta a primeira página, que tem a linha de preço (tarifa, taxas e total). Copie o PQ desde o início.`
+        : `${type}: tarifa não identificada. Confira a máscara colada.`);
     } else if (pr.fareAmt == null || pr.fareCur == null) {
       // Os valores em BRL foram lidos, mas a moeda da tarifa não. Sem este aviso
       // a cotação seguia para a agência com a coluna de tarifa em branco, sem
@@ -3224,12 +3259,14 @@ function applyValidations(q) {
     return !pr || pr.totalBRL == null;
   }).map(o => o.type);
   if (semValores.length) {
+    semValores.forEach(t => q.meta.incompleta.push(`${t}: sem valores (tarifa, taxas e total)`));
     q.meta.warnings.push(`${semValores.join(', ')}: sem valores. O e-mail sai SEM a linha "Total estimado da cotação" (não é enviada soma parcial). Cole as máscaras que faltam.`);
   }
 
   // Status do segmento: o aviso vai para o operador, nunca para o e-mail do cliente.
   // Precisa rodar aqui dentro para que o aviso conte em warnCount e derrube a confianca.
   const segments = Array.isArray(q.itinerary) ? q.itinerary : [];
+  if (!segments.some(s => s && !s.surface)) q.meta.incompleta.push("Itinerário: nenhum trecho aéreo reconhecido");
   segments.forEach((seg, idx) => {
     if (!seg || seg.surface) return;
     const alert = SEGMENT_STATUS_ALERTS[seg.statusClass];
@@ -5162,6 +5199,7 @@ function renderQuote(result) {
   const engineIssues = engineIssuesFromQuote(finalQuote);
   renderValidation((validationActivated ? validateQuoteInput() : []).concat(engineIssues));
   renderConfidence(finalQuote);
+  renderIncompleta(finalQuote);       // faixa vermelha quando falta valor/itinerario (80-ui-incompleta)
 }
 
 // Orquestrador: ler tela -> calcular (nucleo, sem DOM) -> escrever tela.
@@ -5238,7 +5276,9 @@ $("btnBuild").addEventListener("click", async ()=>{
     const resumo = totalWarnings === 0
       ? "Prévia gerada sem avisos"
       : `Prévia gerada com ${totalWarnings === 1 ? "1 aviso" : totalWarnings + " avisos"}`;
-    setStatus(resumo, conf !== "HIGH" || totalWarnings > 0);
+    const faltando = (lastQuote && lastQuote.meta && lastQuote.meta.incompleta) ? lastQuote.meta.incompleta.length : 0;
+    if(faltando) setStatus("Prévia INCOMPLETA: faltam dados (veja a faixa vermelha). Não envie assim.", true);
+    else setStatus(resumo, conf !== "HIGH" || totalWarnings > 0);
     // Aviso obrigatorio ao operador: o que a cia mandataria oferece (so segue com "Ciente"). Falha aqui nao derruba a previa.
     try{ await avisoFacilidades(); }catch(e){ console.warn("Aviso de facilidades:", e); }
   }
@@ -5288,6 +5328,8 @@ $("btnCopy").addEventListener("click", async ()=>{
   }
   const html = $("preview").dataset.html || $("preview").innerHTML || "";
   if(!html.trim()){ setStatus("Nada pra copiar (gere a prévia)", true); return; }
+  // Cotacao com dados faltando: o operador precisa confirmar de forma explicita (80-ui-incompleta).
+  if(!(await confirmarCopiaIncompleta())){ setStatus("Cópia cancelada: a cotação está incompleta", true); return; }
   try{
     const textFallback = emailPlainText(html);
     if(navigator.clipboard && window.ClipboardItem){
@@ -5567,6 +5609,44 @@ $("btnClear").addEventListener("click", ()=>{
 });
 
 try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco */ }
+// [80-ui-incompleta] UI: cotacao com dados faltando (sem valores, sem itinerario). Faixa vermelha sobre o e-mail e confirmacao ao
+// copiar. O motor (50-core-modelo) lista o que falta em quote.meta.incompleta; aqui so se mostra e se pede confirmacao.
+// Nada disso entra no e-mail: e so para o operador.
+
+function incompletaDaTela(){
+  const q = window._lastQuote;
+  return (q && q.meta && Array.isArray(q.meta.incompleta)) ? q.meta.incompleta : [];
+}
+
+function renderIncompleta(quote){
+  const banner = $("incompletoBanner");
+  if(!banner) return;
+  const lista = (quote && quote.meta && Array.isArray(quote.meta.incompleta)) ? quote.meta.incompleta : [];
+  if(!lista.length){ banner.hidden = true; banner.innerHTML = ""; return; }
+  banner.innerHTML = `<b>Cotação INCOMPLETA: não envie assim</b>O e-mail abaixo está com campos em branco. Veja os avisos e complete antes de enviar:` +
+    `<ul>${lista.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+  banner.hidden = false;
+}
+
+// true = pode copiar. Cotacao completa: sempre. Incompleta: so se o operador confirmar "Copiar mesmo assim".
+// Sem <dialog>.showModal (navegador antigo) cai no confirm() do navegador.
+async function confirmarCopiaIncompleta(){
+  const lista = incompletaDaTela();
+  if(!lista.length) return true;
+  const dlg = $("incompletoModal");
+  if(!dlg || typeof dlg.showModal !== "function"){
+    return window.confirm("Cotação incompleta:\n- " + lista.join("\n- ") + "\n\nCopiar mesmo assim?") === true;
+  }
+  $("incompletoModalLista").innerHTML = lista.map(x => `<li>${escapeHtml(x)}</li>`).join("");
+  dlg.returnValue = "";
+  return new Promise(resolve => {
+    function onClose(){ dlg.removeEventListener("close", onClose); resolve(dlg.returnValue === "copiar"); }
+    dlg.addEventListener("close", onClose);
+    dlg.showModal();
+  });
+}
+
+$("btnClear").addEventListener("click", ()=> renderIncompleta(null));
 </script>
 <!-- BETA: injetado por ferramentas/build-beta.cjs logo antes de </body>, DEPOIS do script principal.
      Nada daqui existe no index.html normal. Placeholders (__BETA_*__) sao trocados no build. -->
@@ -5604,31 +5684,7 @@ try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco *
 <!-- sem tela de senha (build --sem-senha) -->
 
 <div id="betaBanner">BETA – versão de testes</div>
-<button id="betaFab" type="button">Reportar erro</button>
 
-<div id="betaReporte" hidden>
-  <div class="box" role="dialog" aria-modal="true" aria-labelledby="betaRepTitulo">
-    <h2 id="betaRepTitulo">Reportar erro</h2>
-    <div style="font-size:13px;color:#5a6a7d;">O relatório vira um arquivo (.txt) que você envia à equipe por e-mail ou Teams. Quem tem Outlook também pode abrir o e-mail já preenchido.</div>
-    <label for="betaRepDescr">O que aconteceu?</label>
-    <textarea id="betaRepDescr" placeholder="Descreva o problema, com o passo a passo se puder."></textarea>
-    <label for="betaRepEsperado">O que você esperava ver?</label>
-    <textarea id="betaRepEsperado"></textarea>
-    <div class="crc">
-      <input type="checkbox" id="betaRepCRC" checked />
-      <label for="betaRepCRC" style="margin:0;font-weight:400;">Anexar o estado da cotação (CRC)
-        <small>Reabre a sua tela exatamente como está, o que ajuda muito a achar o erro. Ele carrega o markup, os nomes e o texto do GDS que você colou: desmarque se tiver dado real.</small>
-      </label>
-    </div>
-    <div class="acoes">
-      <button type="button" class="primario" id="betaRepBaixar">Baixar relatório (arquivo)</button>
-      <button type="button" id="betaRepEnviar">Abrir e-mail (Outlook)</button>
-      <button type="button" id="betaRepCopiar">Copiar relatório</button>
-      <button type="button" id="betaRepFechar">Cancelar</button>
-    </div>
-    <div class="msg" id="betaRepMsg" role="status"></div>
-  </div>
-</div>
 
 <script id="betaScript">
 (function(){
@@ -5669,118 +5725,6 @@ try{ atualizarHintMandataria(mandatariaDaTela()); }catch(e){ /* tela em branco *
     } catch(e) { erro.textContent = "Não foi possível validar a senha."; }
   });
 
-  // ---- reporte de erro --------------------------------------------------------------------
-  var errosScript = [];
-  window.addEventListener("error", function(ev){
-    errosScript.push(String(ev.message || "erro") + (ev.lineno ? " (linha " + ev.lineno + ")" : ""));
-    if (errosScript.length > 5) errosScript.shift();
-  });
-
-  function metaBuild(){ var m = document.querySelector('meta[name="build"]'); return m ? m.content : "?"; }
-  function crcAtual(){ try { return currentCRC(); } catch(e) { return ""; } }
-  function avisos(){
-    var q = window._lastQuote;
-    var w = (q && q.meta && q.meta.warnings) ? q.meta.warnings : [];
-    return w.map(function(x, i){ return (i + 1) + ". " + x; }).join(" | ");
-  }
-  function textoRelatorio(o){
-    var L = [];
-    L.push("REPORTE DE ERRO - Calculadora de Cotação (BETA)", "");
-    L.push("O que aconteceu:", o.descr, "");
-    L.push("O que eu esperava:", o.esperado || "(não informado)", "");
-    L.push("--- Dados técnicos ---");
-    L.push("Build: " + metaBuild());
-    L.push("Data: " + new Date().toISOString());
-    L.push("Navegador: " + navigator.userAgent);
-    L.push("Tela: " + window.innerWidth + "x" + window.innerHeight);
-    var av = avisos();
-    if (av) L.push("Avisos da calculadora: " + av);
-    if (errosScript.length) L.push("Erros de script: " + errosScript.join(" | "));
-    return L;
-  }
-  function montarRelatorio(o){
-    var linhas = textoRelatorio(o);
-    var assunto = "[BETA Cotação] Erro reportado - build " + metaBuild();
-    var crc = o.comCRC ? crcAtual() : "";
-    var completo = linhas.slice();
-    if (crc) completo.push("", "CRC (estado da cotação):", crc);
-    var url = function(corpo){ return "mailto:" + CFG.dest + "?subject=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo.join("\r\n")); };
-    var cheio = url(completo);
-    if (!crc || cheio.length <= MAILTO_MAX) return { mailto: cheio, texto: completo.join("\n"), crc: crc, crcNaAreaDeTransferencia: false };
-    // CRC grande demais para o link: o corpo pede para colar o CRC, que vai para a area de transferencia.
-    var sem = linhas.slice();
-    sem.push("", "CRC (estado da cotação): COLE AQUI com Ctrl+V (foi copiado automaticamente).", "");
-    return { mailto: url(sem), texto: completo.join("\n"), crc: crc, crcNaAreaDeTransferencia: true };
-  }
-
-  async function copiar(texto){
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(texto); return true; }
-    } catch(e) {}
-    try {
-      var t = document.createElement("textarea");
-      t.value = texto; t.style.position = "fixed"; t.style.left = "-9999px";
-      document.body.appendChild(t); t.select();
-      var ok = document.execCommand("copy");
-      document.body.removeChild(t);
-      return !!ok;
-    } catch(e) { return false; }
-  }
-  // Separado para o teste poder trocar (abrir mailto: navega a pagina).
-  window.betaAbrirEmail = function(url){ window.location.href = url; };
-
-  // Baixa o relatorio como arquivo (sem limite de tamanho: o CRC vai sempre inteiro). Separado para o teste poder trocar.
-  window.betaBaixarArquivo = function(nome, texto){
-    var blob = new Blob([String.fromCharCode(65279) + texto], { type: "text/plain;charset=utf-8" });   // BOM: o Bloco de Notas abre os acentos certos
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url; a.download = nome; a.style.display = "none";
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-  };
-  function nomeArquivo(){
-    var d = new Date(), p = function(n){ return ("0" + n).slice(-2); };
-    return "reporte-cotacao-beta_" + metaBuild() + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".txt";
-  }
-
-  function msg(texto, erro){ var m = $b("betaRepMsg"); m.textContent = texto; m.classList.toggle("erro", !!erro); }
-  function dados(){
-    return { descr: $b("betaRepDescr").value.trim(), esperado: $b("betaRepEsperado").value.trim(), comCRC: $b("betaRepCRC").checked };
-  }
-
-  $b("betaFab").addEventListener("click", function(){ msg(""); $b("betaReporte").hidden = false; $b("betaRepDescr").focus(); });
-  $b("betaRepFechar").addEventListener("click", function(){ $b("betaReporte").hidden = true; });
-
-  $b("betaRepBaixar").addEventListener("click", function(){
-    var o = dados();
-    if (!o.descr) { msg("Descreva o que aconteceu antes de baixar.", true); return; }
-    var nome = nomeArquivo();
-    try {
-      window.betaBaixarArquivo(nome, montarRelatorio(o).texto.replace(/\r?\n/g, "\r\n"));
-    } catch(e) { msg("Não consegui gerar o arquivo. Use \"Copiar relatório\" e cole num e-mail para " + CFG.dest + ".", true); return; }
-    msg("Arquivo gerado (pasta Downloads): " + nome + ". Envie-o para " + CFG.dest + " por e-mail ou Teams.");
-  });
-
-  $b("betaRepEnviar").addEventListener("click", async function(){
-    var o = dados();
-    if (!o.descr) { msg("Descreva o que aconteceu antes de enviar.", true); return; }
-    var r = montarRelatorio(o);
-    if (r.crcNaAreaDeTransferencia) {
-      var ok = await copiar(r.crc);
-      if (!ok) { msg("Não consegui copiar o CRC. Use \"Copiar relatório\" e cole no e-mail.", true); return; }
-    }
-    window.betaAbrirEmail(r.mailto);
-    msg(r.crcNaAreaDeTransferencia
-      ? "Abrimos o Outlook. O CRC foi copiado: cole (Ctrl+V) onde o e-mail indica. Se o Outlook não abriu, use \"Copiar relatório\" e envie para " + CFG.dest + "."
-      : "Abrimos o Outlook com o relatório. Se não abriu, use \"Copiar relatório\" e envie para " + CFG.dest + ".");
-  });
-
-  $b("betaRepCopiar").addEventListener("click", async function(){
-    var o = dados();
-    if (!o.descr) { msg("Descreva o que aconteceu antes de copiar.", true); return; }
-    var ok = await copiar(montarRelatorio(o).texto);
-    msg(ok ? "Relatório copiado. Cole num e-mail para " + CFG.dest + "." : "Não consegui copiar.", !ok);
-  });
 })();
 </script>
 
