@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex,nofollow" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="build" content="541ba6b" />
+  <meta name="build" content="6a1df57" />
   <title>[BETA] Calculadora de Cotação INTER</title>
   <link rel="icon" href="icone.jpg" />
   <style>
@@ -993,7 +993,7 @@
           </div>
 
         <div class="subcard">
-          <h3>Forma de pagamento</h3>
+          <h3>Forma de pagamento <span style="font-weight:400; font-size:12px; opacity:.7;">(obrigatório)</span></h3>
           <div class="switches">
             <label class="chip"><input type="checkbox" id="payFaturado">Faturado</label>
             <label class="chip"><input type="checkbox" id="payCartao">Cartão de crédito</label>
@@ -1113,7 +1113,7 @@
   </div>
 </main>
 
-<div id="buildId" style="text-align:center; font-size:10px; color:#c4c9d1; padding:8px 0 14px;">build 541ba6b</div>
+<div id="buildId" style="text-align:center; font-size:10px; color:#c4c9d1; padding:8px 0 14px;">build 6a1df57</div>
 
 <dialog id="incompletoModal" class="cabinModal incompletoModal">
   <form method="dialog">
@@ -1696,8 +1696,8 @@ const RULE_PIPELINE = [
 // [21-core-dados-cabines] Cabine por classe de reserva (RBD) de cada companhia.
 // GERADO por ferramentas/gerar-cabines.cjs a partir de brand-fare.xlsx (central-procedimentos). NAO edite a mao:
 // rode o gerador (o teste confere o selo abaixo). Cabines: E = Economica, P = Premium Economy, B = Executiva, F = Primeira.
-// Fonte: brand-fare.xlsx (sha256 a9666f19fc5a) - planilha de 2026-11-30
-const CABINE_POR_CIA_DATA = "2026-11-30";
+// Fonte: brand-fare.xlsx (sha256 ed3a114f2a8f) - planilha de 2026-12-03
+const CABINE_POR_CIA_DATA = "2026-12-03";
 const CABINE_POR_CIA = {
   "4C": { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
   "4M": { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
@@ -1712,26 +1712,35 @@ const CABINE_POR_CIA = {
   BA: { E:"BGHKLMNOQSVXY", P:"EPTW", B:"CDIJRU", F:"AFZ" },
   CM: { E:"ABEFGHKLMNOQSTUVWXY", P:"", B:"CDIJPRZ", F:"" },
   DL: { E:"BHKLMNOQSVY", P:"ETW", B:"CDIJR", F:"" },
+  DT: { E:"BHKLMNOQRSVXY", P:"", B:"CDIZ", F:"AF" },
   EK: { E:"BGKLMQRSTUVXY", P:"ENW", B:"CDHIJOP", F:"AFZ" },
+  ET: { E:"BGHKLMNOQSTUVXY", P:"", B:"CDIJZ", F:"AF" },
+  H2: { E:"GHKLMNOQRTUVX", P:"", B:"CDIJZ", F:"" },
+  IB: { E:"BGHKLMNOQSVXY", P:"", B:"", F:"" },
   JA: { E:"ABCDEFGHIJKLMNOPQRSTUVWXZ", P:"", B:"", F:"" },
   JJ: { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
   JL: { E:"BGHKLMNOQSTVYZ", P:"EPRW", B:"CDIJUX", F:"AF" },
+  KE: { E:"BGHKLMQSTUXY", P:"", B:"CDIJZ", F:"AF" },
+  KL: { E:"BGHKLMNQRTUVXY", P:"", B:"CDIJZ", F:"" },
   LA: { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
   LH: { E:"BHKLMQSTUVWXY", P:"EGNR", B:"CDIJPZ", F:"AFO" },
   LP: { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
   LX: { E:"BHKLMQSTUVWXY", P:"EGNR", B:"CDIJPZ", F:"AFO" },
+  NH: { E:"BHKLMQSTUVXY", P:"", B:"CDIJZ", F:"AF" },
   OB: { E:"ABEGHIKLMNOPQRSTUVWXY", P:"", B:"CDJZ", F:"" },
   PZ: { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
   QR: { E:"BEGHKLMNOQSTVWXY", P:"", B:"CDIJPRU", F:"AFZ" },
+  SA: { E:"BGHKLMNQSVXY", P:"", B:"CDIJZ", F:"AF" },
   TK: { E:"ABEGHLMNOPQSTUVWXY", P:"", B:"CDIJKRZ", F:"" },
+  TP: { E:"BGHLMNOQTUVXY", P:"W", B:"CDIJZ", F:"F" },
   UA: { E:"BEGHKLMNQSTUVWXY", P:"AOR", B:"CDIJPZ", F:"" },
   UX: { E:"ABEGHKLMNPQRSTUVXYZ", P:"F", B:"CDIJOW", F:"" },
   WJ: { E:"ABCDEFGHIJKLMNOPQRSTUVWXZ", P:"", B:"", F:"" },
   XL: { E:"ABEGHKLMNOQSTVXY", P:"FPRW", B:"CDIJUZ", F:"" },
 };
 // Codigos de cias cuja aba da planilha tem tabela IDENTICA a de outra cia (copia?): sem tabela propria ate confirmar.
-const CABINE_POR_CIA_EXCLUIDAS = ["DT","ET","G3","H2","IB","KE","KL","NH","SA","TP"];
-const CABINE_POR_CIA_SELO = "6ac31d3bd6ba";
+const CABINE_POR_CIA_EXCLUIDAS = ["G3"];
+const CABINE_POR_CIA_SELO = "7fba211ee9ed";
 // [22-core-dados-facilidades] O que cada companhia oferece (ADVP, tarifa 24h, fare match, ...) e como pedir.
 // GERADO por ferramentas/gerar-facilidades.cjs a partir de facilidades-cias.xlsx (central-procedimentos). NAO edite
 // a mao: rode o gerador (o teste confere o selo abaixo). n = nome da aba; f = so as facilidades com "Sim" (texto do
@@ -4736,6 +4745,10 @@ function validateQuoteInput(){
   if(qADT + qCHD + qINF <= 0) add("qADT", "Informe pelo menos um passageiro.", "error");
   if(!itin) add("itin", "Cole o itinerário antes de gerar a prévia.", "error");
   else if(detectGDSFromItin(itin) === "—") add("itin", "O formato colado não corresponde a Sabre nem a Amadeus.", "error");
+
+  if(!$("payFaturado").checked && !$("payCartao").checked && !$("payDeposito").checked){
+    add("payFaturado", "Escolha pelo menos uma forma de pagamento.", "error");
+  }
 
   if(qADT > 0 && !$("maskADT").value.trim()) add("maskADT", "A máscara do ADT está vazia.");
   if(qCHD > 0 && !$("maskCHD").value.trim()) add("maskCHD", "A máscara do CHD está vazia.");
